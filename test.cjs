@@ -126,11 +126,15 @@ console.log('Rice Valley Float tests passed');
   press('KeyQ'); step(); near(bike.y, 7);
   overlay.hidden = true;
   press('KeyE');
-  for (let i = 0; i < 1100; i++) step();
-  near(bike.y, 34);
+  for (let i = 0; i < 1900; i++) step();
+  near(bike.y, 64); // Pass 60 m above the four-metre test terrain.
+  for (let i = 0; i < 1500; i++) step();
+  near(bike.y, 104);
+  release('KeyE');
+  step(); near(bike.y, 104);
   events.blur();
   press('KeyQ');
-  for (let i = 0; i < 1000; i++) step();
+  for (let i = 0; i < 3334; i++) step();
   assert.deepEqual([bike.x, bike.s, bike.v, bike.y], [0, 0, 4, 4]);
   release('KeyQ');
   press('KeyE'); step(); press('KeyR'); step();
