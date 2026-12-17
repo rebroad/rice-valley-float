@@ -6,13 +6,13 @@ Fly freely above the rice fields in [Rain in the Rice Valley](https://rain-in-th
 
 1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) and allow it to run on both game sites. In Chrome 138 or later, right-click Tampermonkey → **Manage extension** → turn on **Allow User Scripts**. The green Enabled toggle inside Tampermonkey alone is insufficient. [Tampermonkey instructions](https://www.tampermonkey.net/faq.php?ext=iikm&q=Q209)
 2. [Install Rice Valley Float](https://raw.githubusercontent.com/rebroad/rice-valley-float/main/rice-valley-float.user.js) and confirm the installation in your manager.
-3. Open or reload either game and look for the brief “Float 1.5” prompt. To upgrade, use the same install link, select Update, allow access to the Sunwind domain and reload.
+3. Open or reload either game and look for the brief “Float 1.6” prompt. To upgrade, use the same install link, select Update, allow access to the Sunwind domain and reload.
 
 ## Sunwind Cycling
 
-Hold **E** to raise the bicycle, rider and camera at 3 m/s up to 100 m above terrain. For a castle flyover, start climbing about 34 seconds before you reach the island and aim for the full 100 m. Release to hover above the terrain. Hold **Q** to land. Pedal with **W**, brake with **S**, steer with **A/D** or cruise with **Space**. **R** returns you to the trail and resets altitude. Use the pause menu to change graphics quality, as Q now controls descent.
+Hold **E** to raise the bicycle, rider and camera at 3 m/s up to 100 m above your takeoff point. For a castle flyover, start climbing about 34 seconds before you reach the island and aim for the full 100 m. Release to hold a fixed altitude over hills and valleys. The display shows clearance above the ground, which varies as the ground rises or falls. Hold **Q** to descend, even below your takeoff point. You land when the wheels reach the terrain. Pedal with **W**, brake with **S**, steer with **A/D** or cruise with **Space**. **R** returns you to the trail and resets altitude. Use the pause menu to change graphics quality, as Q now controls descent.
 
-While airborne, the bike ignores shoreline pushback and obstacle collisions, including their speed penalties. Sunwind only checks horizontal footprints, so you can pass through tall scenery even at low altitude. Gain height first and land on clear ground. Normal collisions resume at zero height.
+In flight, the bike stays level. Slopes and off-road drag no longer affect your speed. Automatic trail steering stays off unless you select cruise. The bike ignores shoreline pushback and obstacle collisions, including their speed penalties. Sunwind only checks horizontal footprints, so you can pass through tall scenery even at low altitude. Gain height first and land on clear ground. Normal collisions resume on landing.
 
 The script runs in page context at document start. It briefly intercepts Object.assign to identify the rider at initialization, then tracks the movement step on that rider. Changes to Sunwind’s initialization or physics could break this integration.
 
