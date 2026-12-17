@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Rice Valley Float
 // @namespace    https://github.com/rebroad/rice-valley-float
-// @version      1.3.1
+// @version      1.4.0
 // @description  Float in Rice Valley and Sunwind Cycling. E rises, Q descends.
 // @match        https://rain-in-the-rice-valley.cheekycress64.chatgpt.site/*
 // @match        https://sunwind-cycling-h7k9.tokengremlin.chatgpt.site/*
@@ -33,116 +33,99 @@
   }
 
   function sunwind() {
-    // Three.js r170 announces renderers during construction. Listen before
-    // the game's module loads, sharing the event target with any inspector.
-    const events = window.__THREE_DEVTOOLS__ ??= new EventTarget();
-    if (events[installed]) return;
-    events[installed] = true;
-    events.addEventListener('observe', ({ detail: renderer }) => {
-      if (!renderer?.isWebGLRenderer || renderer.domElement?.id !== 'scene' ||
-          renderer[installed]) return;
-      renderer[installed] = true;
+    if (window[installed]) return;
+    window[installed] = true;
+
+    // The inline module keeps its rider private. Catch its initial reset,
+    // then immediately restore Object.assign. Never change the game source.
+    const assign = Object.assign;
+    function restore() {
+      if (Object.assign === capture) Object.assign = assign;
+    }
+    function capture(target, ...sources) {
+      const result = assign(target, ...sources);
+      if (sources.length === 1 && sources[0]?.cruise === false &&
+          result.phase === 2.19 && result.odo === 0 && result.chimes === 0 &&
+          result.trail === 0 && result.steer === 0 && result.off === 0 &&
+          result.x === 0 && result.s === 0 && result.y === 0 && result.v === 0) {
+        restore();
+        attach(result);
+      }
+      return result;
+    }
+    Object.assign = capture;
+    setTimeout(() => {
+      if (Object.assign === capture) {
+        restore();
+        console.warn('Sunwind Float: rider not found. Reload with document-start enabled.');
+      }
+    }, 120000);
+
+    function attach(rider) {
       const show = createHud();
-      show('Float 1.3.1  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
       const keys = new Set();
-      let height = 0, last = null, rider = null, retryAt = 0;
-      const clear = () => { keys.clear(); last = null; };
-      const paused = () => document.hidden ||
-        !!document.querySelector('[aria-label="Resume ride"]')?.getClientRects().length ||
-        !!Array.from(document.querySelectorAll('button')).some(button =>
-          button.textContent.trim() === 'Resume ride' && button.getClientRects().length);
+      const clear = () => keys.clear();
+      const paused = () => document.hidden || !document.getElementById('overlay')?.hidden;
+      let height = 0;
+      const reset = () => { height = 0; clear(); };
+      show('Float 1.4  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
 
       window.addEventListener('blur', clear);
       document.addEventListener('visibilitychange', clear);
       window.addEventListener('keyup', e => keys.delete(e.code), true);
       window.addEventListener('keydown', e => {
-        if (e.code === 'Escape') clear();
+        if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
+            e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+        if (['Escape', 'KeyP', 'Tab'].includes(e.code)) clear();
+        if (paused()) return;
+        if (e.code === 'KeyR') reset();
         if (e.code !== 'KeyE' && e.code !== 'KeyQ') return;
-        if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
-            e.target?.closest?.('input, textarea, select, [contenteditable]') || paused()) return;
-        if (!keys.size) {
-          last = performance.now();
-          show(e.code === 'KeyE' ? 'Float  ·  Rising' : 'Float  ·  Descending');
-        }
-        keys.add(e.code);
         e.preventDefault();
+        e.stopImmediatePropagation(); // Q would also cycle graphics quality.
+        if (!e.repeat) keys.add(e.code);
       }, true);
       document.addEventListener('click', e => {
         const button = e.target?.closest?.('button');
         if (!button) return;
         clear();
-        if (/Restart ride|Return to trail/i.test(button.textContent)) {
-          height = 0;
-          rider = null;
-        }
+        if (/Restart ride|Return to trail/i.test(button.textContent)) reset();
       }, true);
 
-      // The chase camera frames the bike near the bottom centre. Prefer
-      // a detailed group with bicycle wheels over nearby roadside props.
-      function findRider(scene, camera) {
-        camera.updateMatrixWorld();
-        const point = camera.position.clone();
-        let best = null, score = -Infinity;
-        for (const root of scene.children) {
-          if (!root.visible || root.children.length < 2 || root.isLight) continue;
-          root.getWorldPosition(point);
-          const distance = point.distanceTo(camera.position);
-          if (distance > 16 || distance < 0.1) continue;
-          point.project(camera);
-          if (point.z > 1 || point.z < -1 || Math.abs(point.x) > 0.45 ||
-              point.y > 0.35 || point.y < -1.6) continue;
-          let meshes = 0, wheels = 0;
-          root.traverse(obj => {
-            if (obj.isMesh) meshes++;
-            if (obj.geometry?.type === 'TorusGeometry' &&
-                obj.geometry.parameters.radius > 0.2) wheels++;
-          });
-          if (meshes < 6) continue;
-          const rank = Math.min(wheels, 2) * 5 + Math.min(meshes, 60) / 20
-            - 6 * Math.abs(point.x) - Math.abs(point.y + 0.65);
-          if (rank > score) { best = root; score = rank; }
-        }
-        return best;
+      // Sunwind runs drive() at 100 Hz. It writes off before integrating
+      // velocity and position, then s immediately before shore/obstacle
+      // corrections, then grade and y from the terrain under both wheels.
+      // Suppress only the corrections, including their speed penalties.
+      let driving = false, correcting = false;
+      const state = {};
+      for (const field of ['off', 'x', 's', 'v', 'grade', 'y']) {
+        state[field] = rider[field];
+        Object.defineProperty(rider, field, {
+          configurable: true, enumerable: true,
+          get() {
+            // Both the interpolated bicycle rig and camera sample this y.
+            return field === 'y' ? state.y + height : state[field];
+          },
+          set(value) {
+            if (field === 'off') {
+              driving = true;
+              correcting = false;
+              const direction = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
+              if (direction) {
+                height = Math.min(ceiling, Math.max(0, height + direction * 0.03));
+                if (height < 1e-8) height = 0;
+                show(height ? 'Float  ·  +' + height.toFixed(1) + ' m' : 'Grounded');
+              }
+            } else if (field === 'grade' || field === 'y') {
+              driving = correcting = false;
+            } else if (correcting) {
+              return;
+            }
+            state[field] = value;
+            if (driving && field === 's' && height > 0) correcting = true;
+          }
+        });
       }
-
-      const render = renderer.render;
-      renderer.render = function (scene, camera, ...args) {
-        // Post-processing draws the ride into a texture first. The final
-        // screen pass uses an orthographic camera and has no rider.
-        if (!scene?.isScene || !camera?.isPerspectiveCamera || camera.isArrayCamera)
-          return render.call(this, scene, camera, ...args);
-        const now = performance.now();
-        const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
-        last = now;
-        if (keys.size && paused()) clear();
-        const direction = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
-        if (direction) {
-          height = Math.max(0, Math.min(ceiling, height + direction * dt * 3));
-          if (height < 1e-8) height = 0;
-          show(height ? 'Float  ·  +' + height.toFixed(1) + ' m' : 'Grounded');
-        }
-        if (!height) return render.call(this, scene, camera, ...args);
-
-        if (rider?.parent !== scene) rider = null;
-        if (!rider && now >= retryAt) {
-          rider = findRider(scene, camera);
-          retryAt = now + 500;
-        }
-        // Restore exact simulation coordinates even if rendering fails.
-        const cameraY = camera.position.y;
-        const riderY = rider?.position.y;
-        camera.position.y += height;
-        if (rider) rider.position.y += height;
-        try {
-          return render.call(this, scene, camera, ...args);
-        } finally {
-          camera.position.y = cameraY;
-          if (rider) rider.position.y = riderY;
-          camera.updateMatrixWorld();
-          rider?.updateMatrixWorld();
-        }
-      };
-    });
+    }
   }
 
   function connect() {
@@ -181,7 +164,7 @@
 
     let place = ctrl.state().place;
     const show = createHud();
-    show('Float 1.3.1  ·  E rise  /  Q descend  ·  WASD fly', 4200);
+    show('Float 1.4.0  ·  E rise  /  Q descend  ·  WASD fly', 4200);
 
     const clear = () => keys.clear();
     window.addEventListener('blur', clear);
