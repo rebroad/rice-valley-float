@@ -6,13 +6,15 @@ Fly freely above the rice fields in [Rain in the Rice Valley](https://rain-in-th
 
 1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) and allow it to run on both game sites. In Chrome 138 or later, right-click Tampermonkey → **Manage extension** → turn on **Allow User Scripts**. The green Enabled toggle inside Tampermonkey alone is insufficient. [Tampermonkey instructions](https://www.tampermonkey.net/faq.php?ext=iikm&q=Q209)
 2. [Install Rice Valley Float](https://raw.githubusercontent.com/rebroad/rice-valley-float/main/rice-valley-float.user.js) and confirm the installation in your manager.
-3. Open or reload either game and look for the brief “Float 1.3” prompt. To upgrade, use the same install link, select Update, allow access to the Sunwind domain and reload.
+3. Open or reload either game and look for the brief “Float 1.4” prompt. To upgrade, use the same install link, select Update, allow access to the Sunwind domain and reload.
 
 ## Sunwind Cycling
 
-Start in the default chase view. Hold **E** to rise at 3 m/s up to 30 m, release to hover, and hold **Q** to land. Pedal with **W**, brake with **S**, steer with **A/D** or cruise with **Space**. Height follows the trail. The script lifts the view and the detected cyclist during rendering. The bike still follows normal trail physics and boundaries.
+Hold **E** to raise the bicycle, rider and camera at 3 m/s up to 30 m. Release to hover above the terrain. Hold **Q** to land. Pedal with **W**, brake with **S**, steer with **A/D** or cruise with **Space**. **R** returns you to the trail and resets altitude. Use the pause menu to change graphics quality, as Q now controls descent.
 
-Sunwind support is experimental. It needs page context at document start to detect the Three.js renderer. If only the camera rises, land and reload in the default view. Rider detection uses the shape and screen position of the bike.
+While airborne, the bike ignores shoreline pushback and obstacle collisions, including their speed penalties. Sunwind only checks horizontal footprints, so you can pass through tall scenery even at low altitude. Gain height first and land on clear ground. Normal collisions resume at zero height.
+
+The script runs in page context at document start. It briefly intercepts Object.assign to identify the rider at initialization, then tracks the movement step on that rider. Changes to Sunwind’s initialization or physics could break this integration.
 
 ## Rain in the Rice Valley
 
@@ -37,4 +39,4 @@ The game still tracks a walker on the path. Altitude is relative to that walker'
 
 If the prompt never appears, check the script manager’s permission for the game domain and enable page-context execution. Reload the page. Rice Valley uses the game's exposed controller and camera. A game update could change these interfaces. Disable the userscript and reload to restore the original behaviour.
 
-Run `node test.cjs` to test input and altitude logic against a simulated controller and renderer. No dependencies are required. The script runs only on the two linked game domains and makes no network requests. This repository contains no original game code or assets.
+Run `node test.cjs` to test input and altitude logic against a simulated controller and bicycle. No dependencies are required. The script runs only on the two linked game domains and makes no network requests. This repository contains no original game code or assets.
