@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Rice Valley Float
 // @namespace    https://github.com/rebroad/rice-valley-float
-// @version      1.3.0
+// @version      1.3.1
 // @description  Float in Rice Valley and Sunwind Cycling. E rises, Q descends.
 // @match        https://rain-in-the-rice-valley.cheekycress64.chatgpt.site/*
 // @match        https://sunwind-cycling-h7k9.tokengremlin.chatgpt.site/*
@@ -43,7 +43,7 @@
           renderer[installed]) return;
       renderer[installed] = true;
       const show = createHud();
-      show('Float 1.3  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
+      show('Float 1.3.1  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
       const keys = new Set();
       let height = 0, last = null, rider = null, retryAt = 0;
       const clear = () => { keys.clear(); last = null; };
@@ -60,6 +60,10 @@
         if (e.code !== 'KeyE' && e.code !== 'KeyQ') return;
         if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
             e.target?.closest?.('input, textarea, select, [contenteditable]') || paused()) return;
+        if (!keys.size) {
+          last = performance.now();
+          show(e.code === 'KeyE' ? 'Float  ·  Rising' : 'Float  ·  Descending');
+        }
         keys.add(e.code);
         e.preventDefault();
       }, true);
@@ -103,7 +107,9 @@
 
       const render = renderer.render;
       renderer.render = function (scene, camera, ...args) {
-        if (!scene?.isScene || !camera?.isPerspectiveCamera || this.getRenderTarget())
+        // Post-processing draws the ride into a texture first. The final
+        // screen pass uses an orthographic camera and has no rider.
+        if (!scene?.isScene || !camera?.isPerspectiveCamera || camera.isArrayCamera)
           return render.call(this, scene, camera, ...args);
         const now = performance.now();
         const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
@@ -175,7 +181,7 @@
 
     let place = ctrl.state().place;
     const show = createHud();
-    show('Float 1.3  ·  E rise  /  Q descend  ·  WASD fly', 4200);
+    show('Float 1.3.1  ·  E rise  /  Q descend  ·  WASD fly', 4200);
 
     const clear = () => keys.clear();
     window.addEventListener('blur', clear);
