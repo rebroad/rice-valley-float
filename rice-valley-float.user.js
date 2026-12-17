@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Rice Valley Float
 // @namespace    https://github.com/rebroad/rice-valley-float
-// @version      1.5.0
+// @version      1.6.0
 // @description  Float in Rice Valley and Sunwind Cycling. E rises, Q descends.
 // @match        https://rain-in-the-rice-valley.cheekycress64.chatgpt.site/*
 // @match        https://sunwind-cycling-h7k9.tokengremlin.chatgpt.site/*
@@ -67,9 +67,9 @@
       const keys = new Set();
       const clear = () => keys.clear();
       const paused = () => document.hidden || !document.getElementById('overlay')?.hidden;
-      let height = 0;
-      const reset = () => { height = 0; clear(); };
-      show('Float 1.5  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
+      let altitude = null, launchY = 0;
+      const reset = () => { altitude = null; clear(); };
+      show('Float 1.6  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
 
       window.addEventListener('blur', clear);
       document.addEventListener('visibilitychange', clear);
@@ -92,37 +92,83 @@
         if (/Restart ride|Return to trail/i.test(button.textContent)) reset();
       }, true);
 
-      // Sunwind runs drive() at 100 Hz. It writes off before integrating
-      // velocity and position, then s immediately before shore/obstacle
-      // corrections, then grade and y from the terrain under both wheels.
-      // Suppress only the corrections, including their speed penalties.
+      // Sunwind starts each 100 Hz drive step by assigning off, then
+      // integrates velocity and position, resolves collisions and samples
+      // the wheel heights. Keep the terrain samples for touchdown only.
+      const dt = 0.01;
       let driving = false, correcting = false;
+      let turnScale = 1, groundSpeed = 0;
       const state = {};
-      for (const field of ['off', 'x', 's', 'v', 'grade', 'y']) {
+      function updateAltitude() {
+        const direction = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
+        if (!direction) return;
+        if (altitude === null) {
+          if (direction < 0) return;
+          launchY = altitude = state.y;
+        }
+        altitude = Math.min(launchY + sunwindCeiling, altitude + direction * 3 * dt);
+        if (direction < 0 && altitude <= state.y + 1e-8) {
+          altitude = null;
+          show('Grounded');
+        } else {
+          show('Float  ·  ' + (altitude - state.y).toFixed(1) + ' m above ground');
+        }
+      }
+
+      // Sunwind uses a local copy of the off-road factor, so changing
+      // rider.off alone cannot remove the drag. Undo the game's extra
+      // deceleration unless braking or stopped, then use that airspeed
+      // for both coordinates (the game retained its local speed too).
+      function airspeed(next) {
+        const v = state.v;
+        if (!state.off || rider.reverse || !next || !v) return next;
+        const drag = state.off * (0.48 + 0.032 * v * v) * Math.sign(v);
+        return Math.max(-2, Math.min(14.2, next + drag * dt));
+      }
+
+      for (const field of ['off', 'x', 's', 'v', 'grade', 'y', 'manual', 'steer']) {
         state[field] = rider[field];
         Object.defineProperty(rider, field, {
           configurable: true, enumerable: true,
           get() {
-            // Both the interpolated bicycle rig and camera sample this y.
-            return field === 'y' ? state.y + height : state[field];
+            if (altitude !== null) {
+              if (field === 'y') return altitude;
+              if (field === 'grade' || field === 'off') return 0;
+              // Disable automatic road following. Explicit cruise still works.
+              if (field === 'manual' && driving) return 1;
+              // After smoothing steering, drive multiplies it by the local
+              // ground speed to turn. Match the airspeed for that read.
+              if (field === 'steer' && driving) return state.steer * turnScale;
+            }
+            return state[field];
           },
           set(value) {
             if (field === 'off') {
               driving = true;
               correcting = false;
-              const direction = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
-              if (direction) {
-                height = Math.min(sunwindCeiling, Math.max(0, height + direction * 0.03));
-                if (height < 1e-8) height = 0;
-                show(height ? 'Float  ·  +' + height.toFixed(1) + ' m' : 'Grounded');
-              }
+              turnScale = 1;
+              updateAltitude();
             } else if (field === 'grade' || field === 'y') {
               driving = correcting = false;
+              if (field === 'y' && altitude !== null && value >= altitude - 1e-8) {
+                altitude = null;
+                show('Grounded');
+              }
             } else if (correcting) {
               return;
+            } else if (driving && altitude !== null) {
+              if (field === 'v') {
+                groundSpeed = value;
+                value = airspeed(value);
+              }
+              if (field === 'steer') turnScale = groundSpeed ? state.v / groundSpeed : 1;
+              if (field === 'x') value = state.x + Math.sin(rider.yaw) * state.v * dt;
+              if (field === 's') {
+                value = state.s + Math.cos(rider.yaw) * state.v * dt;
+                correcting = true;
+              }
             }
             state[field] = value;
-            if (driving && field === 's' && height > 0) correcting = true;
           }
         });
       }
@@ -165,7 +211,7 @@
 
     let place = ctrl.state().place;
     const show = createHud();
-    show('Float 1.5.0  ·  E rise  /  Q descend  ·  WASD fly', 4200);
+    show('Float 1.6.0  ·  E rise  /  Q descend  ·  WASD fly', 4200);
 
     const clear = () => keys.clear();
     window.addEventListener('blur', clear);
