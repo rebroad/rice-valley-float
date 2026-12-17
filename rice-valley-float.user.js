@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Rice Valley Float
 // @namespace    https://github.com/rebroad/rice-valley-float
-// @version      1.6.0
+// @version      1.7.0
 // @description  Float in Rice Valley and Sunwind Cycling. E rises, Q descends.
 // @match        https://rain-in-the-rice-valley.cheekycress64.chatgpt.site/*
 // @match        https://sunwind-cycling-h7k9.tokengremlin.chatgpt.site/*
@@ -37,10 +37,33 @@
     if (window[installed]) return;
     window[installed] = true;
 
+    // Three.js announces the world before Sunwind builds the bicycle.
+    // Wait for the rider reset below, when the animated rig is complete.
+    const events = window.__THREE_DEVTOOLS__ ??= new EventTarget();
+    let world;
+    function observe({ detail }) {
+      if (detail?.isScene && !world) world = detail;
+    }
+    events.addEventListener('observe', observe);
+
+    function reflectBike() {
+      const bike = world?.getObjectByName('Tourer')?.parent;
+      if (!bike?.getObjectByName('Crank') || !bike.getObjectByName('Wheel')) {
+        console.warn('Sunwind Float: bicycle unavailable for lake reflections.');
+        return;
+      }
+      // The lake mirror sees layer 1. Keep the main camera's layer and
+      // include every mesh, even the unnamed cape and nested front wheel.
+      bike.traverse(part => {
+        if (part.isMesh) part.layers.enable(1);
+      });
+    }
+
     // The inline module keeps its rider private. Catch its initial reset,
     // then immediately restore Object.assign. Never change the game source.
     const assign = Object.assign;
     function restore() {
+      events.removeEventListener('observe', observe);
       if (Object.assign === capture) Object.assign = assign;
     }
     function capture(target, ...sources) {
@@ -51,6 +74,7 @@
           result.x === 0 && result.s === 0 && result.y === 0 && result.v === 0) {
         restore();
         attach(result);
+        reflectBike();
       }
       return result;
     }
@@ -69,7 +93,7 @@
       const paused = () => document.hidden || !document.getElementById('overlay')?.hidden;
       let altitude = null, launchY = 0;
       const reset = () => { altitude = null; clear(); };
-      show('Float 1.6  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
+      show('Float 1.7  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
 
       window.addEventListener('blur', clear);
       document.addEventListener('visibilitychange', clear);
@@ -211,7 +235,7 @@
 
     let place = ctrl.state().place;
     const show = createHud();
-    show('Float 1.6.0  ·  E rise  /  Q descend  ·  WASD fly', 4200);
+    show('Float 1.7.0  ·  E rise  /  Q descend  ·  WASD fly', 4200);
 
     const clear = () => keys.clear();
     window.addEventListener('blur', clear);
