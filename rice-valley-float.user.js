@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Rice Valley Float
 // @namespace    https://github.com/rebroad/rice-valley-float
-// @version      1.4.0
+// @version      1.5.0
 // @description  Float in Rice Valley and Sunwind Cycling. E rises, Q descends.
 // @match        https://rain-in-the-rice-valley.cheekycress64.chatgpt.site/*
 // @match        https://sunwind-cycling-h7k9.tokengremlin.chatgpt.site/*
@@ -14,7 +14,8 @@
 (() => {
   'use strict';
   const installed = Symbol.for('rebroad.rice-valley-float');
-  const ceiling = 30;
+  const riceValleyCeiling = 30;
+  const sunwindCeiling = 100; // Floating castle spires reach about 80 m above world zero.
   let attempts = 0;
 
   function createHud() {
@@ -68,7 +69,7 @@
       const paused = () => document.hidden || !document.getElementById('overlay')?.hidden;
       let height = 0;
       const reset = () => { height = 0; clear(); };
-      show('Float 1.4  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
+      show('Float 1.5  ·  E rise  /  Q descend  ·  Pedal to move', 4200);
 
       window.addEventListener('blur', clear);
       document.addEventListener('visibilitychange', clear);
@@ -111,7 +112,7 @@
               correcting = false;
               const direction = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
               if (direction) {
-                height = Math.min(ceiling, Math.max(0, height + direction * 0.03));
+                height = Math.min(sunwindCeiling, Math.max(0, height + direction * 0.03));
                 if (height < 1e-8) height = 0;
                 show(height ? 'Float  ·  +' + height.toFixed(1) + ' m' : 'Grounded');
               }
@@ -164,7 +165,7 @@
 
     let place = ctrl.state().place;
     const show = createHud();
-    show('Float 1.4.0  ·  E rise  /  Q descend  ·  WASD fly', 4200);
+    show('Float 1.5.0  ·  E rise  /  Q descend  ·  WASD fly', 4200);
 
     const clear = () => keys.clear();
     window.addEventListener('blur', clear);
@@ -209,7 +210,7 @@
 
       if (!landing) {
         steer(state, seconds);
-        height = Math.min(ceiling, Math.max(0, height + direction * 3 * seconds));
+        height = Math.min(riceValleyCeiling, Math.max(0, height + direction * 3 * seconds));
         if (height < 1e-8 && direction < 0) {
           height = 0;
           const distance = Math.hypot(flight.x - state.x, flight.z + state.s);
