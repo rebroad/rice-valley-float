@@ -110,7 +110,7 @@ console.log('Rice Valley Float tests passed');
     }) }
   };
   const renderer = {
-    isWebGLRenderer: true, domElement: { id: 'scene' }, getRenderTarget: () => null,
+    isWebGLRenderer: true, domElement: { id: 'scene' }, getRenderTarget: () => ({ texture: {} }),
     render() {
       assert.equal(this, renderer);
       if (fail) throw Error('render failed');
@@ -136,6 +136,10 @@ console.log('Rice Valley Float tests passed');
   const press = code => events.keydown({ code, preventDefault() {} });
   assert.deepEqual(frame(), [4, 1]);
   press('KeyE');
+  // Sunwind can render to a texture before a fullscreen pass.
+  now += 50;
+  assert.deepEqual(renderer.render(scene, { isOrthographicCamera: true }), [4, 1]);
+  now -= 50;
   frame(10).forEach((value, i) => near(value, [7, 4][i]));
   events.keyup({ code: 'KeyE' });
   near(frame(5)[0], 7);
