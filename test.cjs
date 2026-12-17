@@ -91,15 +91,45 @@ console.log('Rice Valley Float tests passed');
       body, addEventListener: listen, createElement: () => ({ style: {} }),
       getElementById: () => overlay
     },
-    setTimeout() {}, clearTimeout() {}, console
+    EventTarget, setTimeout() {}, clearTimeout() {}, console
   });
   const run = code => vm.runInContext(code, context);
   const assign = run('Object.assign');
   run(source);
   run(source);
   assert.equal(run('Object.assign({}, { x: 8 }).x'), 8);
+  // The world arrives before the bike exists. Only the complete bicycle
+  // subtree should join the mirror layer, preserving all existing layers.
+  function part(name, children = [], isMesh = true) {
+    const node = {
+      name, children, isMesh,
+      layers: { mask: 1, enable(bit) { this.mask |= 1 << bit; } },
+      traverse(fn) { fn(this); children.forEach(child => child.traverse(fn)); },
+      getObjectByName(id) {
+        if (name === id) return this;
+        return children.map(child => child.getObjectByName(id)).find(Boolean);
+      }
+    };
+    children.forEach(child => { child.parent = node; });
+    return node;
+  }
+  const water = part('Lake');
+  const world = part('World', [water], false);
+  world.isScene = true;
+  context.window.__THREE_DEVTOOLS__.dispatchEvent(
+    Object.assign(new Event('observe'), { detail: world }));
+  const wheel = part('Wheel'), fork = part('Fork', [wheel], false);
+  const cape = part(''), rider = part('Portrait');
+  rider.isSkinnedMesh = true;
+  rider.layers.mask = 5;
+  const rig = part('Bike', [part('Tourer'), part('Crank'), fork, rider, cape], false);
+  world.children.push(rig);
   const bike = run('Object.assign({}, {x:0,s:0,y:0,v:0,yaw:0,manual:0,reverse:0,grade:0,steer:0,phase:2.19,odo:0,cruise:false,chimes:0,trail:0,off:0})');
   assert.equal(run('Object.assign'), assign);
+  assert.deepEqual(rig.children.map(child => child.layers.mask), [3, 3, 1, 7, 3]);
+  assert.equal(wheel.layers.mask, 3);
+  assert.equal(water.layers.mask, 1);
+  console.log('Sunwind reflection layer tests passed');
   const press = code => events.keydown({ code, preventDefault() {}, stopImmediatePropagation() {} });
   const release = code => events.keyup({ code });
   // Simulate one fixed step with a barrier that pushes back and slows the bike.
