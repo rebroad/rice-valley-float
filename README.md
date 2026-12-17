@@ -4,9 +4,9 @@ Rise above the rice fields in [Rain in the Rice Valley](https://rain-in-the-rice
 
 ## Install
 
-1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) and enable userscripts in your browser.
+1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) and allow it to run on the game site. In Chrome 138 or later, right-click Tampermonkey → **Manage extension** → turn on **Allow User Scripts**. The green Enabled toggle inside Tampermonkey alone is insufficient. [Tampermonkey instructions](https://www.tampermonkey.net/faq.php?ext=iikm&q=Q209)
 2. [Install Rice Valley Float](https://raw.githubusercontent.com/rebroad/rice-valley-float/main/rice-valley-float.user.js) and confirm the installation in your manager.
-3. Open or reload [the game](https://rain-in-the-rice-valley.cheekycress64.chatgpt.site/). Look for the brief “Float” prompt. Resume free walking.
+3. Open or reload [the game](https://rain-in-the-rice-valley.cheekycress64.chatgpt.site/). Look for the brief “Float” prompt. Resume free walking and hold **E** for a full second to rise. If you are on a guided walk, press **W** to take control first.
 
 | Control | Effect |
 | --- | --- |
