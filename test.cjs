@@ -98,30 +98,44 @@ console.log('Rice Valley Float tests passed');
   run(source);
   run(source);
   assert.equal(run('Object.assign({}, { x: 8 }).x'), 8);
-  const bike = run('Object.assign({}, {x:0,s:0,y:0,v:0,grade:0,steer:0,phase:2.19,odo:0,cruise:false,chimes:0,trail:0,off:0})');
+  const bike = run('Object.assign({}, {x:0,s:0,y:0,v:0,yaw:0,manual:0,reverse:0,grade:0,steer:0,phase:2.19,odo:0,cruise:false,chimes:0,trail:0,off:0})');
   assert.equal(run('Object.assign'), assign);
   const press = code => events.keydown({ code, preventDefault() {}, stopImmediatePropagation() {} });
   const release = code => events.keyup({ code });
   // Simulate one fixed step with a barrier that pushes back and slows the bike.
-  function step() {
-    bike.off = 1;
-    bike.v = 8;
+  function step(ground = 4, grade = 0, off = 1) {
+    const v = bike.v;
+    bike.off = off;
+    const localSpeed = bike.v = 8 - off * (0.48 + 0.032 * v * v) * Math.sign(v) * 0.01;
+    bike.steer = 0.25;
+    if (bike.y > ground && bike.grade === 0 && bike.off === 0) {
+      near(bike.steer * localSpeed, 0.25 * bike.v);
+      assert.ok(bike.manual);
+    }
     bike.x += 0.01;
     bike.s += 0.08;
     bike.x = 0;
     bike.s = 0;
     bike.v *= 0.5;
-    bike.grade = 0;
-    bike.y = 4;
+    bike.grade = grade;
+    bike.y = ground;
   }
   step();
   assert.deepEqual([bike.x, bike.s, bike.v, bike.y], [0, 0, 4, 4]);
   press('KeyE');
   for (let i = 0; i < 100; i++) step();
   release('KeyE');
-  near(bike.y, 7); near(bike.s, 8); near(bike.x, 1); near(bike.v, 8);
+  near(bike.y, 7); near(bike.s, 8); near(bike.x, 0); near(bike.v, 8);
   step(); near(bike.y, 7);
-  bike.y = 5; near(bike.y, 8);
+  const start = bike.s;
+  for (const [ground, grade, off] of [[5, 0.4, 1], [-9, -0.5, 0], [6, 0.7, 0.5]]) {
+    step(ground, grade, off);
+    near(bike.y, 7); near(bike.grade, 0); near(bike.off, 0); near(bike.v, 8);
+  }
+  near(bike.s - start, 0.24);
+  bike.yaw = Math.PI / 2;
+  step(); near(bike.x, 0.08);
+  bike.yaw = 0;
   overlay.hidden = false;
   press('KeyQ'); step(); near(bike.y, 7);
   overlay.hidden = true;
@@ -135,9 +149,17 @@ console.log('Rice Valley Float tests passed');
   events.blur();
   press('KeyQ');
   for (let i = 0; i < 3334; i++) step();
-  assert.deepEqual([bike.x, bike.s, bike.v, bike.y], [0, 0, 4, 4]);
+  assert.deepEqual([bike.x, bike.s, bike.y], [0, 0, 4]);
+  assert.ok(bike.v < 4); // Ground friction and the obstacle both apply.
   release('KeyQ');
   press('KeyE'); step(); press('KeyR'); step();
   near(bike.y, 4);
+  press('KeyE'); step(); release('KeyE');
+  step(-2, -0.2); near(bike.y, 4.03);
+  press('KeyQ');
+  for (let i = 0; i < 100; i++) step(-2, -0.2);
+  release('KeyQ'); near(bike.y, 1.03); // Below launch, still above the valley.
+  step(1.1, 0.25); near(bike.y, 1.1); near(bike.grade, 0.25);
+  step(1.2, 0.3); near(bike.s, 0); near(bike.grade, 0.3);
   console.log('Sunwind bicycle physics tests passed');
 }
