@@ -6,12 +6,21 @@ const listeners = {};
 const on = (name, fn) => { listeners[name] = fn; };
 const state = { place: 0, paused: false, guided: false };
 let ground = 2;
-const camera = { position: { y: ground } };
+Object.assign(state, { x: 0, s: 0, yaw: 0, pitch: 0.2, eye: ground });
+const camera = {
+  position: { y: ground, set(x, y, z) { Object.assign(this, { x, y, z }); } },
+  rotation: { set(...angles) { this.angles = angles; } }
+};
 const ctrl = {
   state: () => state,
   update(dt) {
     assert.equal(this, ctrl);
-    if (!state.paused) camera.position.y = ground;
+    if (!state.paused) {
+      // Simulate a path boundary with bob, pitch and roll.
+      state.eye = ground;
+      camera.position.set(state.x, ground + 0.01, -state.s);
+      camera.rotation.set(state.pitch + 0.01, -state.yaw, 0.02, 'YXZ');
+    }
     return dt;
   }
 };
@@ -33,7 +42,8 @@ const up = key => listeners.keyup({ code: 'Key' + key });
 const tick = (frames, fps = 60) => {
   for (let i = 0; i < frames; i++) assert.equal(ctrl.update(1 / fps), 1 / fps);
 };
-const check = expected => assert.ok(Math.abs(camera.position.y - ground - expected) < 1e-8);
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b);
+const check = expected => near(camera.position.y, ground + (expected || 0.01));
 down('E', { ctrlKey: true }); tick(30); check(0);
 down('E'); tick(60); check(3);
 up('E'); ground += 2; tick(600); check(3);
@@ -48,4 +58,22 @@ down('E'); state.guided = false; tick(10); check(0);
 down('E'); tick(30); check(1.5);
 state.place = 1; tick(10); check(0);
 down('E'); listeners.visibilitychange(); tick(5); check(0);
+// Block walking completely. Flight should still respond in camera space.
+down('W'); tick(10); near(camera.position.z, 0);
+down('E'); tick(60); up('E'); up('W'); check(3);
+near(camera.position.z, -2.41);
+assert.deepEqual(camera.rotation.angles, [0.2, -0, 0, 'YXZ']);
+tick(120); near(camera.position.z, -2.41); check(3);
+state.yaw = Math.PI / 2;
+down('W'); down('D'); tick(30, 30); up('W'); up('D');
+near(camera.position.x, 2.41 / Math.SQRT2);
+near(camera.position.z, -2.41 + 2.41 / Math.SQRT2);
+assert.deepEqual(camera.rotation.angles, [0.2, -Math.PI / 2, 0, 'YXZ']);
+down('Q'); tick(60); up('Q');
+assert.ok(camera.position.x > 0); // No snap at ground level.
+down('E'); tick(30); up('E'); check(1.5);
+assert.ok(camera.position.x > 0); // Cancel return.
+down('Q'); tick(120); up('Q'); check(0);
+near(camera.position.x, 0); near(camera.position.z, 0);
+assert.equal(camera.rotation.angles[2], 0.02);
 console.log('Rice Valley Float tests passed');
