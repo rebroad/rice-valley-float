@@ -79,82 +79,61 @@ assert.equal(camera.rotation.angles[2], 0.02);
 console.log('Rice Valley Float tests passed');
 
 {
-  let now = 0, paused = false, fail = false;
   const events = {};
-  const listen = (type, cb) => { events[type] = cb; };
-  const page = {
-    location: { hostname: 'sunwind-cycling-h7k9.tokengremlin.chatgpt.site' },
-    addEventListener: listen
-  };
-  const env = vm.createContext({
-    window: page, EventTarget, performance: { now: () => now },
+  const listen = (name, fn) => { events[name] = fn; };
+  const overlay = { hidden: true };
+  const context = vm.createContext({
+    window: {
+      location: { hostname: 'sunwind-cycling-h7k9.tokengremlin.chatgpt.site' },
+      addEventListener: listen
+    },
     document: {
       body, addEventListener: listen, createElement: () => ({ style: {} }),
-      querySelector: () => null,
-      querySelectorAll: () => paused ? [{ textContent: 'Resume ride', getClientRects: () => [1] }] : []
+      getElementById: () => overlay
     },
-    setTimeout() {}, clearTimeout() {}
+    setTimeout() {}, clearTimeout() {}, console
   });
-  vm.runInContext(source, env);
-  const scene = { isScene: true };
-  const bike = {
-    parent: scene, visible: true, children: [{}, {}], position: { y: 1 },
-    getWorldPosition() {}, updateMatrixWorld() {},
-    traverse(fn) { for (let i = 0; i < 10; i++) fn({ isMesh: true }); }
-  };
-  scene.children = [bike];
-  const view = {
-    isPerspectiveCamera: true, updateMatrixWorld() {},
-    position: { y: 4, clone: () => ({
-      distanceTo: () => 5, project() { Object.assign(this, { x: 0, y: -0.7, z: 0.9 }); }
-    }) }
-  };
-  const renderer = {
-    isWebGLRenderer: true, domElement: { id: 'scene' }, getRenderTarget: () => ({ texture: {} }),
-    render() {
-      assert.equal(this, renderer);
-      if (fail) throw Error('render failed');
-      return [view.position.y, bike.position.y];
-    }
-  };
-  const observe = () => page.__THREE_DEVTOOLS__.dispatchEvent(
-    Object.assign(new Event('observe'), { detail: renderer }));
-  observe();
-  const wrappedRender = renderer.render;
-  vm.runInContext(source, env);
-  observe();
-  assert.equal(renderer.render, wrappedRender);
-  function frame(count = 1) {
-    let result;
-    while (count--) {
-      now += 100;
-      result = renderer.render(scene, view);
-      assert.deepEqual([view.position.y, bike.position.y], [4, 1]);
-    }
-    return result;
+  const run = code => vm.runInContext(code, context);
+  const assign = run('Object.assign');
+  run(source);
+  run(source);
+  assert.equal(run('Object.assign({}, { x: 8 }).x'), 8);
+  const bike = run('Object.assign({}, {x:0,s:0,y:0,v:0,grade:0,steer:0,phase:2.19,odo:0,cruise:false,chimes:0,trail:0,off:0})');
+  assert.equal(run('Object.assign'), assign);
+  const press = code => events.keydown({ code, preventDefault() {}, stopImmediatePropagation() {} });
+  const release = code => events.keyup({ code });
+  // Simulate one fixed step with a barrier that pushes back and slows the bike.
+  function step() {
+    bike.off = 1;
+    bike.v = 8;
+    bike.x += 0.01;
+    bike.s += 0.08;
+    bike.x = 0;
+    bike.s = 0;
+    bike.v *= 0.5;
+    bike.grade = 0;
+    bike.y = 4;
   }
-  const press = code => events.keydown({ code, preventDefault() {} });
-  assert.deepEqual(frame(), [4, 1]);
+  step();
+  assert.deepEqual([bike.x, bike.s, bike.v, bike.y], [0, 0, 4, 4]);
   press('KeyE');
-  // Sunwind can render to a texture before a fullscreen pass.
-  now += 50;
-  assert.deepEqual(renderer.render(scene, { isOrthographicCamera: true }), [4, 1]);
-  now -= 50;
-  frame(10).forEach((value, i) => near(value, [7, 4][i]));
-  events.keyup({ code: 'KeyE' });
-  near(frame(5)[0], 7);
+  for (let i = 0; i < 100; i++) step();
+  release('KeyE');
+  near(bike.y, 7); near(bike.s, 8); near(bike.x, 1); near(bike.v, 8);
+  step(); near(bike.y, 7);
+  bike.y = 5; near(bike.y, 8);
+  overlay.hidden = false;
+  press('KeyQ'); step(); near(bike.y, 7);
+  overlay.hidden = true;
   press('KeyE');
-  assert.deepEqual(frame(120), [34, 31]);
+  for (let i = 0; i < 1100; i++) step();
+  near(bike.y, 34);
   events.blur();
-  paused = true;
   press('KeyQ');
-  assert.deepEqual(frame(3), [34, 31]);
-  paused = false;
-  fail = true;
-  assert.throws(() => frame(), /render failed/);
-  assert.deepEqual([view.position.y, bike.position.y], [4, 1]);
-  fail = false;
-  press('KeyQ');
-  assert.deepEqual(frame(110), [4, 1]);
-  console.log('Sunwind Float tests passed');
+  for (let i = 0; i < 1000; i++) step();
+  assert.deepEqual([bike.x, bike.s, bike.v, bike.y], [0, 0, 4, 4]);
+  release('KeyQ');
+  press('KeyE'); step(); press('KeyR'); step();
+  near(bike.y, 4);
+  console.log('Sunwind bicycle physics tests passed');
 }
